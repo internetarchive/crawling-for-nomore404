@@ -162,10 +162,15 @@ function newClient() {
 }
 
 
-// default collection interval 10 seconds.
+// default metrics are collected on each scrape.
 prom.collectDefaultMetrics();
-app.get('/metrics', (req, res) => {
-  res.send(prom.register.metrics());
+app.get('/metrics', async (req, res) => {
+  try {
+    res.set('Content-Type', prom.register.contentType);
+    res.send(await prom.register.metrics());
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
 });
 
 const kafka_host = process.env.KAFKA_HOST;
@@ -183,7 +188,7 @@ function resetClientIfDead() {
   if (lastSeenMessageTimestamp === null || (now - lastSeenMessageTimestamp) > MAX_WAIT_FOR_RESET) {
     // reset Wiki client
     newClient();
-    stats.restarted.inc(1, Date.now());
+    stats.restarted.inc();
   }
 }
 setInterval(resetClientIfDead, 2 * MAX_WAIT_FOR_RESET);
